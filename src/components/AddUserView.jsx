@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MAX_NAME_LENGTH } from '@/utils/storage';
 import styled from 'styled-components';
 
 const AddUserView = ({ onAdd, onCancel }) => {
@@ -18,6 +19,7 @@ const AddUserView = ({ onAdd, onCancel }) => {
         onChange={(e) => setNewName(e.target.value)}
         placeholder="추가할 이름을 입력하세요"
         onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+        maxLength={MAX_NAME_LENGTH}
         autoFocus
       />
       <ButtonGroup>

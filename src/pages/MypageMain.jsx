@@ -4,7 +4,7 @@ import HistoryTable from '../components/HistoryTable';
 import UserManageModal from '../components/UserManageModal';
 import ResetConfirmModal from '../components/ResetConfirmModal';
 import Header from '../components/Header';
-import { STORAGE_KEYS, generateId } from '@/utils/storage';
+import { STORAGE_KEYS, generateId, readJson } from '@/utils/storage';
 
 const MypageMain = () => {
   // --- 상태 관리 ---
@@ -25,13 +25,14 @@ const MypageMain = () => {
 
   // --- 로컬 스토리지 연동 ---
   useEffect(() => {
-    const savedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
-    const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+    // 깨진 값이 있어도 마이페이지가 하얀 화면이 되지 않도록 안전하게 읽는다
+    const savedUsers = readJson(STORAGE_KEYS.USERS, null);
+    const savedHistory = readJson(STORAGE_KEYS.HISTORY, null);
     const savedCurrentUserId = localStorage.getItem(STORAGE_KEYS.CURRENT_USER_ID);
     const savedCurrentUser = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
 
-    if (savedUsers) {
-      const parsed = JSON.parse(savedUsers);
+    if (Array.isArray(savedUsers)) {
+      const parsed = savedUsers;
       
       // 마이그레이션: ID가 없는 유저들에게 ID 부여
       let needsUpdate = false;
@@ -79,8 +80,8 @@ const MypageMain = () => {
       }
     }
 
-    if (savedHistory) {
-      let parsedHistory = JSON.parse(savedHistory);
+    if (savedHistory && typeof savedHistory === 'object') {
+      let parsedHistory = savedHistory;
       // Migration: Convert array format to object format if needed
       if (Array.isArray(parsedHistory)) {
         parsedHistory = parsedHistory.reduce((acc, record) => {
@@ -142,6 +143,15 @@ const MypageMain = () => {
   const handleFilterLangChange = (newLang) => {
     setFilterLang(newLang);
     localStorage.setItem(STORAGE_KEYS.CURRENT_LANGUAGE, newLang);
+
+    // 선택한 언어를 현재 사용자 정보에도 저장한다.
+    // 저장하지 않으면 다른 사용자로 바꿨다 돌아올 때 handleChangeCurrentUser가
+    // 예전 user.lang으로 되돌려 버린다.
+    if (currentUserId) {
+      const updated = users.map(u => (u.id === currentUserId ? { ...u, lang: newLang } : u));
+      setUsers(updated);
+      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updated));
+    }
   };
 
   const handleConfirmReset = () => {

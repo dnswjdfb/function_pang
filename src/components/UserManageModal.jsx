@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import AddUserView from './AddUserView';
-import { STORAGE_KEYS, generateId } from '@/utils/storage';
+import { MAX_NAME_LENGTH, generateId } from '@/utils/storage';
 import DeleteIconSvg from '@/assets/images/delete.svg';
 import EditIconSvg from '@/assets/images/edit.svg';
 
@@ -19,41 +19,51 @@ const UserManageModal = ({ onClose, users, currentUserId, onUpdateUsers, onChang
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
+  // 닉네임 검증: 저장하기 직전(추가·수정 모두)에 검사한다.
+  // 예전에는 수정 "시작" 시점에 기존 이름만 검사해서 21자 이상도 저장됐다.
+  const validateName = (name, exceptId) => {
+    if (name === '') return '닉네임을 입력해 주세요.';
+    if (name.length > MAX_NAME_LENGTH) return `닉네임은 최대 ${MAX_NAME_LENGTH}자까지 입력할 수 있습니다.`;
+    if (users.some(u => u.id !== exceptId && u.name === name)) return '이미 존재하는 이름입니다.';
+    return null;
+  };
+
   const startEditing = (e, index, name) => {
     e.stopPropagation(); // 이름 클릭(선택) 방지
-    if (name.length > 20) {
-      alert('닉네임은 최대 20자까지 입력할 수 있습니다.');
-      return;
-    }
-
     setEditIndex(index);
     setEditName(name);
   };
 
   const finishEditing = (e) => {
     if (e) e.stopPropagation();
-    if (editName.trim() === '') return;
-    const updatedUsers = [...users];
-    
-    updatedUsers[editIndex] = { ...updatedUsers[editIndex], name: editName };
-    onUpdateUsers(updatedUsers);
-    
-    // 현재 선택된 유저의 이름을 수정한 경우 current_user name도 업데이트해야 함
-    // (현재는 상위 컴포넌트에서 name도 별도로 저장하고 있으므로)
-    if (updatedUsers[editIndex].id === currentUserId) {
-      localStorage.setItem(STORAGE_KEYS.CURRENT_USER, editName);
+    const target = users[editIndex];
+    if (!target) {
+      setEditIndex(null);
+      return;
     }
-    
+    const name = editName.trim();
+    const error = validateName(name, target.id);
+    if (error) {
+      alert(error);
+      return;
+    }
+
+    const updatedUsers = [...users];
+    updatedUsers[editIndex] = { ...target, name };
+    // 현재 유저 이름(localStorage)은 상위의 handleUpdateUsers가 함께 갱신한다
+    onUpdateUsers(updatedUsers);
     setEditIndex(null);
   };
 
-  const handleAddUser = (name) => {
+  const handleAddUser = (rawName) => {
     if (users.length >= 10) {
       alert('사용자는 최대 10명까지만 추가할 수 있습니다.');
       return;
     }
-    if (users.some(u => u.name === name)) {
-      alert('이미 존재하는 이름입니다.');
+    const name = rawName.trim();
+    const error = validateName(name);
+    if (error) {
+      alert(error);
       return;
     }
     const updatedUsers = [...users, { id: generateId(), name, lang: 'Javascript' }];
@@ -68,6 +78,7 @@ const UserManageModal = ({ onClose, users, currentUserId, onUpdateUsers, onChang
 
   const deleteUser = (e, idx, id) => {
     e.stopPropagation(); // 이름 클릭(선택) 방지
+    setEditIndex(null); // 수정 중이던 행의 인덱스가 밀리지 않도록 편집 상태 해제
     const updated = users.filter((_, i) => i !== idx);
     onUpdateUsers(updated);
     
@@ -118,6 +129,7 @@ const UserManageModal = ({ onClose, users, currentUserId, onUpdateUsers, onChang
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => setEditName(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') finishEditing(e); }}
+                        maxLength={MAX_NAME_LENGTH}
                         autoFocus
                       />
                     ) : (

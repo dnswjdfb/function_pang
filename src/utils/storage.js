@@ -9,6 +9,22 @@ export const STORAGE_KEYS = {
   HISTORY: 'functionpang_history',
 };
 
+export const MAX_NAME_LENGTH = 20;
+
+/**
+ * localStorage 값을 JSON으로 읽는다.
+ * 값이 깨져 있으면(직접 수정, 예전 형식 등) 화면 전체가 멈추지 않도록 fallback을 돌려준다.
+ */
+export const readJson = (key, fallback) => {
+  const raw = localStorage.getItem(key);
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+};
+
 /**
  * Generates a unique ID for a new user.
  */
@@ -25,8 +41,7 @@ export const savePracticeRecord = ({ score, type, lang }) => {
   
   if (!currentUserId) return;
 
-  const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
-  let history = savedHistory ? JSON.parse(savedHistory) : {};
+  let history = readJson(STORAGE_KEYS.HISTORY, {});
 
   // Lazy migration: Convert old array format to object format
   if (Array.isArray(history)) {
